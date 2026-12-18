@@ -36,8 +36,18 @@ if (/^[a-f0-9]{64}$/.test(token) && ['approve','needs_correction'].includes(deci
   note.disabled = note.parentElement.hidden = approve
   document.querySelector('h1').textContent = approve ? 'Ativar o pet shop?' : 'Solicitar correções'
   button.textContent = approve ? 'Confirmar ativação' : 'Enviar pedido de correção'
-  message.textContent = ''
-  form.hidden = false
+  message.textContent = 'Verificando link…'
+  fetch('https://sciptoreqllzbaobldab.supabase.co/functions/v1/review-business-application',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({token,decision,preview:true})
+  }).then(async response => {
+    if (response.ok && (await response.json()).ok === true) {
+      message.textContent = ''
+      form.hidden = false
+    } else {
+      message.textContent = 'Link inválido, expirado ou já utilizado. Confira o e-mail mais recente.'
+    }
+  }).catch(() => { message.textContent = 'Falha de conexão. Abra o link novamente pelo e-mail.' })
 }
 form.onsubmit = async event => {
   event.preventDefault()
@@ -54,6 +64,7 @@ form.onsubmit = async event => {
     })
     const data = await response.json()
     if (!response.ok || !data.ok) {
+      if (response.status === 409) form.hidden = true
       message.textContent = data.error || 'Não foi possível confirmar. Confira o link e tente novamente.'
       return
     }
