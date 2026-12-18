@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Análise de cadastro · PetShower</title>
+<style>
+body{margin:0;padding:6vh 16px;background:#f5efe5;color:#173c36;font:17px/1.55 system-ui}
+main{max-width:480px;margin:auto;padding:clamp(20px,5vw,42px);background:#fff;border-radius:28px;box-shadow:0 14px 50px #173c3612}
+header{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:750}
+h1{font-size:28px;line-height:1.2}textarea,button{box-sizing:border-box;width:100%;padding:14px;border-radius:14px;font:inherit}
+textarea{color:inherit;background:transparent;border:1px solid #829e97;margin:10px 0}
+button{background:#07584e;color:white;font-weight:650;border:0;cursor:pointer}button:disabled{opacity:.55}
+@media(prefers-color-scheme:dark){body{background:#191a1c;color:#fafafa}main{background:#252729}header{color:#93f4da}}
+</style>
+<main>
+<header><img src="assets/petshower-mark.png" width="48" alt="">petshower</header>
+<h1>Análise de cadastro</h1>
+<form hidden>
+<p>Confira os dados no e-mail da solicitação antes de confirmar. A decisão será registrada uma única vez.</p>
+<label>O que o responsável precisa corrigir?
+<textarea rows="5" minlength="3" maxlength="1200" required></textarea></label>
+<button>Confirmar</button>
+</form>
+<p role="status">Abra o link recebido no e-mail de cadastro.</p>
+</main>
+<script>
+const params = new URLSearchParams(location.hash.slice(1))
+history.replaceState(null,'',location.pathname)
+const token = params.get('token'), decision = params.get('decision')
+const form = document.querySelector('form'), button = document.querySelector('button')
+const note = document.querySelector('textarea'), message = document.querySelector('[role=status]')
+if (/^[a-f0-9]{64}$/.test(token) && ['approve','needs_correction'].includes(decision)) {
+  const approve = decision === 'approve'
+  note.disabled = note.parentElement.hidden = approve
+  document.querySelector('h1').textContent = approve ? 'Ativar o pet shop?' : 'Solicitar correções'
+  button.textContent = approve ? 'Confirmar ativação' : 'Enviar pedido de correção'
+  message.textContent = ''
+  form.hidden = false
+}
+form.onsubmit = async event => {
+  event.preventDefault()
+  if (!note.disabled && note.value.trim().length < 3) {
+    message.textContent = 'Descreva a correção em pelo menos três caracteres.'
+    return
+  }
+  button.disabled = true
+  message.textContent = 'Registrando decisão…'
+  try {
+    const response = await fetch('https://sciptoreqllzbaobldab.supabase.co/functions/v1/review-business-application',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({token,decision,note:note.value.trim()})
+    })
+    const data = await response.json()
+    if (!response.ok || !data.ok) {
+      message.textContent = data.error || 'Não foi possível confirmar. Confira o link e tente novamente.'
+      return
+    }
+    form.hidden = true
+    document.querySelector('h1').textContent = 'Decisão registrada'
+    message.textContent = data.noticeSent ? 'Aviso enviado ao responsável.' : 'O e-mail falhou. Avise o responsável pelo contato informado na solicitação.'
+  } catch {
+    message.textContent = 'A conexão falhou. Confira o status do cadastro antes de tentar novamente.'
+  } finally { button.disabled = false }
+}
+</script>
+</html>
